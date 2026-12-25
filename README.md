@@ -5,7 +5,7 @@ Two-script toolkit for automating a working-student job search in Germany.
 | Script | What it does |
 |---|---|
 | `job_search.py` | Scrapes LinkedIn, Indeed, StepStone and Glassdoor; deduplicates results; sends a daily HTML email digest via Gmail |
-| `apply.py` | AI agent — reads a job posting (URL or pasted text), reads your profile, and writes a tailored German/English cover letter |
+| `apply.py` | AI agent — reads a job posting (URL or pasted text), reads your profile, and writes a tailored German/English cover letter as Markdown and PDF |
 
 ---
 
@@ -13,9 +13,10 @@ Two-script toolkit for automating a working-student job search in Germany.
 
 ```bash
 python -m venv venv && source venv/bin/activate
-pip install requests beautifulsoup4 python-dotenv openai
+pip install requests beautifulsoup4 python-dotenv openai reportlab
 cp .env.example .env          # fill in credentials
 cp profile.example.md profile.md   # fill in your profile
+cp applicant.example.json applicant.json   # name, city, e-mail, phone for the letter header
 ```
 
 ## Usage
@@ -29,6 +30,7 @@ python job_search.py
 ```bash
 python apply.py
 # paste a job URL or description when prompted
+# or: python apply.py "https://…job-url…"
 ```
 
 ## Configuration
@@ -45,7 +47,8 @@ Edit the constants at the top of `job_search.py`:
 
 | File | Why |
 |---|---|
-| `.env` | Gmail + API credentials |
+| `.env` | Gmail + NVIDIA API credentials |
+| `applicant.json` | Your contact details for the letter header |
 | `profile.md` | Personal CV data used by `apply.py` |
 | `letters/` | Generated cover letters |
 | `applications.csv` | Application tracker |
@@ -55,6 +58,7 @@ Edit the constants at the top of `job_search.py`:
 
 - Python 3.11+
 - `beautifulsoup4`, `requests` — scraping
-- `openai` — LLM API for letter generation
+- `openai` client with NVIDIA NIM (Llama 3.2) — letter generation
+- `reportlab` — cover-letter PDF
 - Gmail SMTP — email delivery
 - macOS `launchd` — daily scheduling

@@ -19,3 +19,8 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Personal details and generated files
+applicant.json
+applications/
+profile_photo.png
