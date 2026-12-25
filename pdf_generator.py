@@ -40,13 +40,24 @@ def _clean_role(role: str) -> str:
 
 
 def _sanitize_text(text: str) -> str:
-    """Replace Turkish special chars that Times font can't render."""
-    replacements = {"ş": "s", "Ş": "S", "ü": "u", "Ü": "U",
-                    "ö": "o", "Ö": "O", "ç": "c", "Ç": "C",
-                    "ğ": "g", "Ğ": "G", "ı": "i", "İ": "I"}
+    """Replace the Turkish letters the built-in Times font can't render.
+    ü, ö, ç, ä and ß are in the font, so German and "Türkiye" stay as they are."""
+    replacements = {"ş": "s", "Ş": "S", "ğ": "g", "Ğ": "G", "ı": "i", "İ": "I"}
     for old, new in replacements.items():
         text = text.replace(old, new)
     return text
+
+
+GERMAN_MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+                 "August", "September", "Oktober", "November", "Dezember"]
+
+
+def _letter_date(language: str = "en") -> str:
+    """Today's date as written in a letter: '25 December 2026' or '25. Dezember 2026'."""
+    today = date.today()
+    if language == "de":
+        return f"{today.day}. {GERMAN_MONTHS[today.month - 1]} {today.year}"
+    return today.strftime("%d %B %Y")
 
 
 def make_short_filename(company: str, role: str) -> str:
@@ -73,6 +84,7 @@ def generate_cover_letter_pdf(
     body_text: str,
     output_path: str | Path | None = None,
     applicant_city: str | None = None,
+    language: str = "en",
 ) -> Path:
     """
     Generates a professional cover letter PDF matching the Infineon/Avelios format.
@@ -100,6 +112,8 @@ def generate_cover_letter_pdf(
             break
 
     sender_city = applicant_city if applicant_city else APPLICANT["city"]
+    if language == "de":
+        sender_city = sender_city.replace("Germany", "Deutschland")
 
     def draw_page(c_obj, start_y=None):
         y = start_y if start_y else page_h - margin
@@ -129,13 +143,20 @@ def generate_cover_letter_pdf(
         # ── Date ──
         y -= 22
         c_obj.setFont("Times-Roman", 10.5)
-        c_obj.drawString(margin, y, date.today().strftime("%d %B %Y"))
+        c_obj.drawString(margin, y, _letter_date(language))
 
         # ── Subject ──
         y -= 22
         c_obj.setFont("Times-Bold", 10.5)
         role_lower = role.lower()
-        if role_lower.startswith("application for"):
+        if language == "de":
+            if role_lower.startswith(("bewerbung", "application for")):
+                subject_text = f"Betreff: {role}"
+            elif role_lower.startswith(("werkstudent", "praktikant", "praktikum", "working student", "intern", "abschlussarbeit", "masterarbeit", "thesis")):
+                subject_text = f"Betreff: Bewerbung als {role}"
+            else:
+                subject_text = f"Betreff: Bewerbung als Werkstudent – {role}"
+        elif role_lower.startswith("application for"):
             subject_text = f"Subject: {role}"
         elif role_lower.startswith(("working student", "master student", "master thesis", "master's thesis", "bachelor thesis", "thesis", "intern", "internship", "praktikant", "praktikum", "werkstudent")):
             subject_text = f"Subject: Application for {role}"
@@ -153,7 +174,8 @@ def generate_cover_letter_pdf(
         # ── Salutation ──
         y -= 20
         c_obj.setFont("Times-Roman", 10.5)
-        sal_text = custom_salutation if custom_salutation else f"Dear {company} Recruiting Team,"
+        default_sal = "Sehr geehrte Damen und Herren," if language == "de" else f"Dear {company} Recruiting Team,"
+        sal_text = custom_salutation if custom_salutation else default_sal
         c_obj.drawString(margin, y, sal_text)
 
         y -= 18
@@ -184,8 +206,10 @@ def generate_cover_letter_pdf(
     # Remove closing signature lines
     final_lines = []
     for line in body_lines:
-        if line.strip().lower() in ["kind regards,", "mit freundlichen grussen,", "sincerely,",
-                                      "best regards,", _sanitize_text(APPLICANT["name"]).lower()]:
+        if line.strip().lower().rstrip(",") in ["kind regards", "sincerely", "best regards",
+                                                  "mit freundlichen grüßen", "mit freundlichen grussen",
+                                                  "viele grüße", "beste grüße",
+                                                  _sanitize_text(APPLICANT["name"]).lower()]:
             continue
         final_lines.append(line)
 
@@ -264,7 +288,7 @@ def generate_cover_letter_pdf(
         y = page_h - margin
 
     y -= 8
-    c.drawString(margin, y, "Kind regards,")
+    c.drawString(margin, y, "Mit freundlichen Grüßen" if language == "de" else "Kind regards,")
     y -= 20
     c.setFont("Times-Bold", 10.5)
     c.drawString(margin, y, APPLICANT["name"])

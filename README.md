@@ -1,7 +1,7 @@
 # werkstudent-agent
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)
-![NVIDIA NIM](https://img.shields.io/badge/NVIDIA_NIM-Llama_3.2-76B900?logo=nvidia&logoColor=white)
+![NVIDIA NIM](https://img.shields.io/badge/NVIDIA_NIM-Nemotron-76B900?logo=nvidia&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 My own job search, automated. Every morning one e-mail lists the new working-student, internship and junior roles that actually fit me, and for any posting I like, one command writes a tailored cover letter as Markdown and PDF.
@@ -9,7 +9,7 @@ My own job search, automated. Every morning one e-mail lists the new working-stu
 | Script | What it does |
 |---|---|
 | `job_search.py` | Collects postings from 11 job boards, filters out what does not fit, removes duplicates and anything already sent, and e-mails a daily digest at 09:00 |
-| `apply.py` | Reads one job posting (URL or pasted text) and my profile, writes a tailored English cover letter, saves it as Markdown and PDF and logs the application |
+| `apply.py` | Reads one job posting (URL or pasted text) and my profile, writes a tailored cover letter in English (or German with `--de`), saves it as Markdown and PDF and logs the application |
 
 ---
 
@@ -59,7 +59,7 @@ $ python apply.py "https://jobs.example.com/werkstudent-data-ai"
 📄 Reading applicant profile...
 🌐 Target Language: English (EN)
 🏢 Company: Example GmbH | 💼 Role: Werkstudent Data & AI
-🤖 Generating cover letter via NVIDIA NIM API (meta/llama-3.2-11b-vision-instruct)...
+🤖 Generating cover letter via NVIDIA NIM API (nvidia/nemotron-3.5-lightning-30b-a3b)...
 📄 Generating Cover Letter PDF...
 
 ✅ Application package successfully created!
@@ -94,6 +94,7 @@ python job_search.py
 **Write a cover letter:**
 ```bash
 python apply.py "https://…job-url…"
+python apply.py --de "https://…job-url…"   # German letter (Anschreiben)
 # or run python apply.py and paste the posting text, then Ctrl+D
 ```
 
@@ -108,7 +109,11 @@ Constants at the top of `job_search.py`:
 | `SECTION_LIMIT` | 25 | Postings per section per e-mail; the rest wait for the next day |
 | `EXCLUDED_FIELDS` | law, finance, sales… | Fields to filter out |
 
-Optional in `.env`: `COVER_LETTER_SYNC_DIR`, a folder (for example a synced Google Drive folder) that every cover-letter PDF is also copied to.
+Optional in `.env`:
+- `COVER_LETTER_SYNC_DIR`: a folder (for example a synced Google Drive folder) that every cover-letter PDF is also copied to.
+- `NVIDIA_MODEL`: the model on NVIDIA NIM (default `nvidia/nemotron-3.5-lightning-30b-a3b`).
+
+With `--de` the letter is written in German, and the PDF uses a German date, "Betreff: Bewerbung als …", "Sehr geehrte Damen und Herren," and "Mit freundlichen Grüßen".
 
 ## Files not tracked in git
 
@@ -125,7 +130,7 @@ Optional in `.env`: `COVER_LETTER_SYNC_DIR`, a folder (for example a synced Goog
 
 - Python 3.11+
 - `requests`, `beautifulsoup4`: job boards and posting pages
-- `openai` client with NVIDIA NIM (Llama 3.2): cover-letter text
+- `openai` client with NVIDIA NIM (Nemotron): cover-letter text
 - `reportlab`: cover-letter PDF
 - Gmail SMTP: digest e-mail
 - macOS `launchd`: daily schedule

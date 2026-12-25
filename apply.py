@@ -25,7 +25,7 @@ LETTERS_DIR.mkdir(exist_ok=True)
 
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY")
 
-DEFAULT_NVIDIA_MODEL = "meta/llama-3.2-11b-vision-instruct"
+DEFAULT_NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL") or "nvidia/nemotron-3.5-lightning-30b-a3b"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 
@@ -221,9 +221,23 @@ PARAGRAPH-BY-PARAGRAPH WRITING INSTRUCTIONS:
    "Recep Ulas Uzun"
 
 STRICT RULES:
-- DEFAULT LANGUAGE IS ENGLISH (unless force_de is True).
+- DEFAULT LANGUAGE IS ENGLISH. Write in German only when the user message asks for GERMAN.
 - DO NOT summarize or shorten paragraphs 3, 4, 5, or 6. Write out full, rich, articulate sentences matching the sample structure above.
 - Remove all markdown header titles or section bold titles inside the letter body (no "**Paragraph 1:**" or markdown tags). Output clean text paragraphs separated by empty lines.
+"""
+
+
+GERMAN_RULES = """
+GERMAN LETTER RULES:
+- Write the whole letter in natural, formal German (Sie-Form), as a German Anschreiben.
+- Start with "Sehr geehrte Damen und Herren," and end with "Mit freundlichen Grüßen" followed by the name.
+- Translate the meaning of the sample paragraphs; do not translate word by word.
+- Be honest about his German: say that his German is at A2 level and that he is currently taking a B1 German course. Never claim fluent German, B1 or any higher level.
+- Keep company names, product names and technical terms (Python, SQL, Power BI, PyTorch …) as they are.
+- Write the language line in German, e.g. "Ich habe Deutschkenntnisse auf A2-Niveau (Zertifikat) und besuche derzeit einen B1-Deutschkurs."
+- Never repeat a sentence or an opening phrase. Each paragraph says something new.
+- Mention only experience that is in the profile; do not invent side jobs or extra projects.
+- Use correct German grammar and real German words (e.g. "Zuvor", "maschinelles Lernen"), no English-German mixtures.
 """
 
 
@@ -251,7 +265,8 @@ JOB DESCRIPTION:
 APPLICANT PROFILE:
 {profile_text}
 
-Generate the full, tailored cover letter now in ENGLISH.
+{GERMAN_RULES if lang == 'de' else ''}
+Generate the full, tailored cover letter now in {'GERMAN' if lang == 'de' else 'ENGLISH'}.
 """
 
     response = client.chat.completions.create(
@@ -261,10 +276,19 @@ Generate the full, tailored cover letter now in ENGLISH.
             {"role": "user", "content": user_prompt},
         ],
         temperature=0.3,
-        max_tokens=2048,
+        max_tokens=3000,
+        # Nemotron thinks before answering by default and can use up every token on it;
+        # a cover letter does not need that, so thinking is switched off.
+        extra_body={"reasoning_effort": "none"},
     )
 
-    return response.choices[0].message.content.strip()
+    content = response.choices[0].message.content
+    if not content:
+        raise RuntimeError(
+            f"The model returned no letter text (finish_reason={response.choices[0].finish_reason}). "
+            "Try again, or set NVIDIA_MODEL in .env to another model."
+        )
+    return content.strip()
 
 
 def run_application_agent(job_input: str, force_de: bool = False):
@@ -318,6 +342,7 @@ def run_application_agent(job_input: str, force_de: bool = False):
         company_city=company_city,
         role=role,
         body_text=cover_letter_content,
+        language=lang,
     )
 
     log_application(
@@ -340,11 +365,18 @@ def run_application_agent(job_input: str, force_de: bool = False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        job_input = sys.argv[1]
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Write a tailored cover letter for one job posting.")
+    parser.add_argument("job", nargs="?", help="Job posting URL or text. If left out, paste it and press Ctrl+D.")
+    parser.add_argument("--de", action="store_true", help="Write the cover letter in German (default: English).")
+    args = parser.parse_args()
+
+    if args.job:
+        job_input = args.job
     else:
         print("Paste job posting URL or job description text below.")
         print("Press Ctrl+D (Mac/Linux) when done:\n")
         job_input = sys.stdin.read()
 
-    run_application_agent(job_input)
+    run_application_agent(job_input, force_de=args.de)
